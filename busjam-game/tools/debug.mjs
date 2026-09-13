@@ -1,0 +1,24 @@
+// Loads the page once, prints console output and page errors, takes a screenshot.
+import http from "node:http";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { dirname, join, extname } from "node:path";
+import { execSync } from "node:child_process";
+const here = dirname(fileURLToPath(import.meta.url)); const root = join(here, "..");
+const require = createRequire(import.meta.url);
+const pw = require(execSync("npm root -g").toString().trim() + "/playwright");
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json" };
+const server = http.createServer(async (req, res) => { const p = join(root, req.url === "/" ? "index.html" : req.url.split("?")[0]); try { const b = await readFile(p); res.writeHead(200, { "content-type": MIME[extname(p)] || "application/octet-stream" }); res.end(b); } catch { res.writeHead(404); res.end(); } });
+await new Promise(r => server.listen(0, r));
+const browser = await pw.chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })).newPage();
+page.on("pageerror", e => console.log("PAGEERROR", e.message, e.stack));
+page.on("console", m => console.log("CONSOLE", m.type(), m.text()));
+page.on("requestfailed", r => console.log("REQFAIL", r.url(), r.failure()?.errorText));
+await page.goto(`http://127.0.0.1:${server.address().port}/`);
+await page.waitForTimeout(4000);
+const js = process.argv[2];
+if (js) console.log("EVAL", await page.evaluate(js));
+await page.screenshot({ path: join(root, "shots", "debug.png") });
+await browser.close(); server.close();

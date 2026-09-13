@@ -1,0 +1,9 @@
+{
+  "name": "busjam-game",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "levels": "node tools/gen_levels.mjs",
+    "test": "node tools/test.mjs"
+  }
+}
